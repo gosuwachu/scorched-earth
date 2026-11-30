@@ -83,6 +83,21 @@ try {
   const resumed = await page.evaluate(() => window.advanceSimultaneousSettleDemo(1));
   assert.ok(resumed.airborne && resumed.flight[0] > sim.flight[0], "paused shot did not resume");
   writeFileSync(`${out}/simultaneous.json`, JSON.stringify({ falling, settled: sim, resumed }, null, 2));
+  for (const scale of ["MEDIUM", "LARGE"]) for (const terrain of ["flat", "hill"]) {
+    await page.evaluate(([t, s]) => window.startWeaponDemo(5, t, s), [terrain, scale]);
+    let meta, captured = false;
+    for (let frame = 0; frame < 4000; frame++) {
+      meta = await page.evaluate(() => window.advanceWeaponDemo(1));
+      if (!captured && meta.bursts >= 5) {
+        await page.locator("#game").screenshot({ path: `${out}/funky-${scale.toLowerCase()}-${terrain}.png` });
+        captured = true;
+      }
+      if (meta.phase !== "firing") break;
+    }
+    assert.ok(captured, `${scale} Funky did not emit its secondary bursts`);
+    assert.notEqual(meta.phase, "firing");
+    assert.equal(meta.effects, 0);
+  }
   const napalmScales = [];
   for (const terrain of ["flat", "basin"]) {
     let previousPixels = 0;

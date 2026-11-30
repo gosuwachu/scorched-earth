@@ -25,6 +25,7 @@ export interface FunkyEffect {
   age: number;
   x: number; y: number;
   targets: number[];
+  variedArcs: boolean;
   index: number;
   phase: "grow" | "arc" | "hold";
   hold: number;
@@ -95,13 +96,18 @@ export function stepWeaponEffect(state: BState, proj: BProjectile): void {
 export function startFunky(state: BState, proj: BProjectile, x: number, y: number, spread: "impact" | "field" = "impact"): void {
   const count = 5 + state.rng.pick(6); // 2dce:01c5
   const scale = spread === "impact" ? state.weaponAreaScale : 1;
-  const extent = pyRound(Math.abs(proj.weapon.blast) * scale);
+  const variedArcs = scale > 1;
+  // Browser balance: wider scatter and independent arc heights in scaled modes.
+  const extent = pyRound(Math.abs(proj.weapon.blast) * scale * (variedArcs ? 1.5 : 1));
+  const left = Math.max(1, x - extent);
+  const right = Math.min(state.terrain.w - 2, x + extent - 1);
   // 2dce:01e9: death case 271b:01f2 passes -1 for the entire clip width.
   const targets = Array.from({ length: count }, () => spread === "field"
     ? 1 + state.rng.pick(state.terrain.w - 3)
+    : variedArcs ? left + state.rng.pick(right - left + 1)
     : Math.max(1, Math.min(state.terrain.w - 2, x + state.rng.pick(2 * extent) - extent)));
   proj.weaponEffect = {
-    kind: "funky", age: 0, x, y, targets, index: -1, phase: "grow", hold: 0, arc: null,
+    kind: "funky", age: 0, x, y, targets, variedArcs, index: -1, phase: "grow", hold: 0, arc: null,
     trails: [], bursts: [{ x, y, radius: pyRound(20 * scale), grown: 0, color: 0 }],
   };
   proj.px = proj.sx = x;
@@ -153,7 +159,8 @@ function stepFunky(state: BState, proj: BProjectile, e: FunkyEffect): void {
     state.terrain.carve_circle(burst.x, burst.y, burst.radius);
     e.index++;
     if (e.index === e.targets.length) { e.phase = "hold"; return; }
-    e.arc = funkyArc(e.x, e.y, e.targets[e.index], state.terrain.h - 2, 1);
+    const top = e.variedArcs ? 1 + state.rng.pick(Math.max(1, Math.floor(e.y) - 20)) : 1;
+    e.arc = funkyArc(e.x, e.y, e.targets[e.index], state.terrain.h - 2, top);
     e.trails.push([]);
     e.phase = "arc";
   }
@@ -169,7 +176,8 @@ function stepFunky(state: BState, proj: BProjectile, e: FunkyEffect): void {
         e.bursts.push({
           x: Math.max(1, Math.min(state.terrain.w - 2, x)),
           y: Math.max(1 + 1, Math.min(state.terrain.h - 2, y)),
-          radius: Math.max(1, pyRound((15 + state.rng.pick(10)) * state.explosion_scale)),
+          // Keep Normal's DOS radius; soften secondary growth in Medium/Large.
+          radius: Math.max(1, pyRound((15 + state.rng.pick(10)) * state.explosion_scale / Math.sqrt(state.weaponAreaScale))),
           grown: 0, color: e.index % 5,
         });
         e.phase = "grow";

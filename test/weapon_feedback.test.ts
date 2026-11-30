@@ -158,7 +158,7 @@ describe("Funky targeting variants", () => {
       return gs.projectiles[0].weaponEffect as FunkyEffect;
     };
     for (const [i, setting] of ["NORMAL", "MEDIUM", "LARGE"].entries()) {
-      const extent = 80 * (i + 1), effect = targets(setting, false);
+      const extent = 80 * (i + 1) * (i ? 1.5 : 1), effect = targets(setting, false);
       expect(effect.targets).toEqual([512 - extent, 511 + extent, 512, 512 - extent / 2, 512 + extent / 2]);
       expect(effect.bursts[0].radius).toBe(20 * (i + 1));
       const death = targets(setting, true);

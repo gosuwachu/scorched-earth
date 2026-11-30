@@ -57,7 +57,10 @@ Napalm and Liquid Dirt scale their live flow capacity and deposit spacing
 between emitters. Napalm also scales plume geometry and heat reach, retaining
 each emitter’s peak damage. Dirt mounds, Dirt Charge spray, aimed riot wedges,
 tunnel birth budgets, and the fired Funky Bomb’s opening burst and scatter
-distance use the same relative factors. The DOS fluid fixtures below describe
+distance use the same relative factors. Funky additionally spreads scaled shots
+50% farther with varied arc heights, while secondary blast radii grow only with
+the square root of the relative scale (see [weapon balance details](WEAPON_FIDELITY.md)).
+The DOS fluid fixtures below describe
 the Normal setting.
 
 Plasma's min/max are the effective Missile/Nuke radius fields in the weapon

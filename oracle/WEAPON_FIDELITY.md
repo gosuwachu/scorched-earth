@@ -42,7 +42,15 @@ up to 10 shield HP in DOS and 25 in the browser.
 
 The DOS fired range is exactly `x + random(160) - 80`, clipped to the field.
 The browser uses this range and the radius-20 opening burst on Normal, and
-expands both on Medium and Large. The Funky tank-death case (`271b:01f2`)
+expands both on Medium and Large. As an intentional browser balance adjustment,
+scaled fired shots scatter 50% farther again, sample uniformly inside the available
+field instead of piling clipped targets onto its edges, and choose an independent
+arc-height parameter for each trail (1 through impact Y minus 20, minimum 1).
+All Funky secondary radii, including death effects, grow with the square root of
+the relative area scale instead of the full scale. On fields wider than 320,
+Medium radii are 21–34 instead of 30–48; Large radii are 26–42 instead of 45–72.
+Normal behavior, opening bursts and final blasts retain their existing sizes.
+These adjustments use the seeded game RNG and are not DOS parity claims. The Funky tank-death case (`271b:01f2`)
 passes -1 to `2dce:01b4`. Its branch at `01e9` picks destinations across the
 entire clip width, with the right endpoint exclusive.
 

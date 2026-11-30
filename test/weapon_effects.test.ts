@@ -87,6 +87,31 @@ describe("Funky Bomb lifecycle", () => {
     expect(effect.bursts.slice(1).every((b) => b.radius >= 15 && b.radius <= 24)).toBe(true);
     expect(gs.projectiles.some((p) => p.weaponEffect?.kind === "blast" && p.weaponEffect.radius === 40)).toBe(true);
   });
+  for (const [width, setting, min, max] of [
+    [320, "MEDIUM", 9, 15], [320, "LARGE", 11, 17],
+    [1024, "MEDIUM", 21, 34], [1024, "LARGE", 26, 42],
+  ] as const) it(`balances secondary blasts at ${width} / ${setting} with repeatable variation`, () => {
+    const run = (seed: number) => {
+      const gs = game(seed, setting, width);
+      const p = shot(gs, 5, width / 2);
+      const e = p.weaponEffect as FunkyEffect;
+      for (let i = 0; i < 1200 && p.active; i++) stepWeaponEffect(state(gs), projectile(p));
+      expect(p.active).toBe(false);
+      expect(e.bursts).toHaveLength(e.targets.length + 1);
+      expect(e.bursts.slice(1).every((b) => b.radius >= min && b.radius <= max)).toBe(true);
+      expect(new Set(e.trails.map((t) => Math.min(...t.map(([, y]) => y)))).size).toBeGreaterThan(1);
+      return { targets: e.targets, trails: e.trails, bursts: e.bursts };
+    };
+    expect(run(13)).toEqual(run(13));
+    expect(run(14)).not.toEqual(run(13));
+  });
+  it("samples scaled edge scatter across the available interval without clamping piles", () => {
+    const gs = game(1, "LARGE", 1024);
+    const draws = [0, 0, 0.25, 0.5, 0.75, 0.999];
+    gs.rng = { pick: (n: number) => Math.floor(n * draws.shift()!) } as unknown as Rng;
+    const e = shot(gs, 5, 1).weaponEffect as FunkyEffect;
+    expect(e.targets).toEqual([1, 91, 181, 271, 360]);
+  });
   it("clamps scatter destinations at either edge", () => {
     for (const x of [1, 318]) {
       const gs = game(1, "NORMAL", 320);
