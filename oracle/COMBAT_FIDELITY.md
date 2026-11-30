@@ -104,7 +104,7 @@ in `test-browser/out/weapons/simultaneous-*.png` and `simultaneous.json`.
   (`35d5:024a..026d`, manual lines 1065–1072). The check must precede direct
   damage and explosion audio. Force Shield reflection happens earlier in the
   original flight routine and does not count as a detonating impact.
-- Ordinary shield interception costs exactly 10 points and cannot overflow
+- In DOS, ordinary shield interception costs exactly 10 points and cannot overflow
   into hull damage (`4d1e:0068`, `2dce:0047`, `35d5:02e2`). The historical
   Python shield analysis claiming there is no chip constant is incorrect.
   Force reflection separately costs rounded incoming speed / 100 and reduces
@@ -125,11 +125,19 @@ the browser harness captures successive flame rows and all shield tiers.
 
 ## Shield flight audit
 
+The browser uses two higher impact costs across all play modes. An intercepted
+projectile spends up to **25 shield HP** (10 in DOS). A full Shield breaks in
+four such hits, Heavy Shield in six, and Super Mag in eight. The breaking shot
+stops at the ring. Against a Force Shield, the browser charges **incoming speed
+divided by 40** per reflection (100 is the DOS divisor), rounded to the nearest
+integer with ties to even. A speed-300 bounce costs 8 HP. With 5 shield HP left,
+the remaining 3 damage reaches the hull. The original DOS fixtures retain the
+executable's costs. The gameplay and browser checks exercise the browser rates.
+
 The five definitions at `5f38:617c..61bc` give Mag Deflector 55 HP, Shield
 100, Force Shield 100, Heavy Shield 150, and Super Mag 200. Equipment activation
 sets the corresponding magnetic/reflection/laser flags. Absorbed blast damage
-can exhaust any tier and overflow into hull damage; ordinary projectile
-interception chips at most ten shield points without overflow. Super Mag
+can exhaust any tier and overflow into hull damage. Super Mag
 converts laser energy to shield charge, capped at 200; a depleted Super Mag
 does not retain laser protection.
 
@@ -150,8 +158,8 @@ incoming movement velocity saved before gravity, wind and drag (`e4dc/e4e4`).
 The old browser path inverted velocity Y, so a top hit was mistaken for an
 outgoing shot. The corrected vector reflection is mathematically equivalent
 to DOS's doubled-angle rotation and preserves exact axial zero components.
-It retains 70% of the speed and charges rounded incoming speed / 100 through
-the ordinary damage gate, including hull overflow if the shield is exhausted.
+It retains 70% of the speed and applies the reflection cost through the
+ordinary damage gate, including hull overflow if the shield is exhausted.
 The original quadrant guard remains for initial outgoing contacts. The browser
 also suppresses revisiting the last reflected pixel while moving outward,
 because its subpixel swept raster can include that pixel for several steps;
@@ -211,7 +219,7 @@ X=100. With the corrected magnetic timing:
 - Target X=430, angle 70 degrees, power 499: this medium shot also turns upward.
   The earlier per-browser-step impulse incorrectly let it penetrate.
 - Target X=790, angle 80 degrees, power 1000: the fast shot penetrates. Mag's
-  tank is hit; Super Mag intercepts it and loses 10 HP.
+  tank is hit; Super Mag intercepts it and loses 25 HP in the browser.
 - Unshielded targets are hit in all three scenarios.
 
 The unit tests exercise these flights in all three play modes. The browser gate

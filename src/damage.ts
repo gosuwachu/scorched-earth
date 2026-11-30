@@ -131,8 +131,8 @@ export interface State extends ShieldVisualState {
   on_tank_destroyed(victim: Tank, weapon: unknown): void;
 }
 
-// 4d1e:0021 and 3382:0006: shield interception chips ten, with no hull overflow.
-export const SHIELD_CHIP_FULL = 10;
+// Browser balance: an intercepted shell spends 25 shield HP (DOS 4d1e:0068 uses 10).
+export const SHIELD_CHIP_FULL = 25;
 
 /**
  * Blast-distance reference for a tank: the tank's stored integer coordinate

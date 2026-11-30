@@ -129,6 +129,7 @@ export const MAG_PUSH_HALF_W = 15;         // |round(px - tank_x)| <= 15  (cmp d
 export const MAG_PUSH_HEIGHT_DIV = 4;      // 0 < round(tank_y - py) <= (screen_h-1)/4 (sar ax,2)
 export const FORCE_REFLECT_ANGLE_K = 2.0;  // DAT_5f38_1d5c f32: mirror-reflection angle doubling
 export const FORCE_REFLECT_RESTITUTION = 0.7;  // DAT_5f38_1d60 f64: post-reflect speed scale
+export const FORCE_REFLECT_SPEED_PER_HP = 40;  // Browser balance. DOS 2a4a:26ba uses 100.
 // Historical Python API only. Live collision/rendering use shields.ts and
 // the DOS tier radii, not half_width plus this guessed padding.
 export const FORCE_SHIELD_RING_PAD = 8;

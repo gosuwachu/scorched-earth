@@ -1073,9 +1073,10 @@ Object.assign(window, { startTunnelingDemo, advanceTunnelingDemo });
 // Real flight sequences for the shield gate; setup goes through normal equipment.
 let shieldDemo: { gs: GameState; p: Projectile; renderer: Renderer; surf: pygame.Surface; frame: number;
   descending: boolean; lifted: boolean };
-function startShieldDemo(item: number, scenario: string): void {
+function startShieldDemo(item: number, scenario: string, startingHp?: number): void {
+  // The fast launch crosses the top of the screen before descending onto the target.
   const gs = buildState(42, { SKY: "PLAIN", FALLING_TANKS: "OFF", MTN_PERCENT: 0,
-    TRACE: "ON", FLY_SOUND: "OFF", FIRE_DELAY: 100 });
+    TRACE: "ON", FLY_SOUND: "OFF", FIRE_DELAY: 100, ELASTIC: "NONE" });
   driveToAim(gs);
   gs.terrain.grid.fill(C.COL_SKY);
   const ground = Math.round(H * 0.65);
@@ -1096,6 +1097,7 @@ function startShieldDemo(item: number, scenario: string): void {
   // Flight captures start with an already deployed shield; palette captures
   // below exercise the actual activation samples separately.
   for (let i = 0; i < 51; i++) gs._tick_shield_fades();
+  if (startingHp !== undefined) target.shield_hp = startingHp;
   gs.current_shooter = gs.tanks[0]; gs.phase = FIRING;
   const top = scenario === "top";
   const side = scenario === "left" ? -1 : scenario === "right" ? 1 : 0;

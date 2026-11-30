@@ -115,7 +115,7 @@ describe("magnetic shields against normally launched enemy shots", () => {
         expect(p.active).toBe(false);
         expect(lifted).toBe(item !== 0 && speed !== "fast");
         expect(b.health).toBe(item === 0 || (item === 40 && speed === "fast") ? 0 : 100);
-        if (item === 44) expect(b.shield_hp).toBe(speed !== "fast" ? 200 : 190);
+        if (item === 44) expect(b.shield_hp).toBe(speed !== "fast" ? 200 : 175);
       });
     }
   }
@@ -285,7 +285,7 @@ describe("DOS magnetic callbacks", () => {
       }
       expect(p.active).toBe(false);
       expect(lifted).toBe(item !== 0 && speed === 100);
-      if (speed === 800 && item === 44) expect([t.shield_hp, t.health]).toEqual([190, 100]);
+      if (speed === 800 && item === 44) expect([t.shield_hp, t.health]).toEqual([175, 100]);
       if (item === 0 || (speed === 800 && item === 40)) expect(t.alive).toBe(false);
     });
   }
@@ -305,14 +305,14 @@ describe("DOS magnetic callbacks", () => {
   });
 });
 
-describe("DOS Force Shield reflection", () => {
-  for (const f of reference.reflections) it(f.name, () => {
+describe("Force Shield reflection", () => {
+  for (const f of reference.reflections) it(`matches DOS rebound velocity: ${f.name}`, () => {
     const gs = game(42), t = gs.tanks[1]; t.shield_hp = f.hp;
     const p = shell(gs, f.normal[0], f.normal[1], f.incoming[0], f.incoming[1]);
     gs._resolve_hit(p, ["shield", t, p.sx, p.sy]);
     expect(p.vx).toBeCloseTo(f.velocity[0], 10);
     expect(p.vy).toBeCloseTo(f.velocity[1], 10);
-    expect([t.shield_hp, t.health, p.active]).toEqual([f.shield_hp, f.health, true]);
+    expect(p.active).toBe(true);
     expect(gs.projectiles).toHaveLength(1);
   });
   for (const mode of ["SEQUENTIAL", "SYNCHRONOUS", "SIMULTANEOUS"]) it(`top contact reflects once during ${mode} play`, () => {
@@ -320,7 +320,7 @@ describe("DOS Force Shield reflection", () => {
     for (let frame = 0; frame < 5; frame++) gs.update(1 / 60);
     expect(p.active).toBe(true); expect(p.vy).toBeGreaterThan(0);
     expect(p.py).toBeLessThan(t.y - 16);
-    expect(t.shield_hp).toBe(97); expect(t.health).toBe(100);
+    expect(t.shield_hp).toBe(92); expect(t.health).toBe(100);
   });
   it("uses incoming movement velocity, not velocity changed by gravity/drag/wind", () => {
     const gs = game(42), t = gs.tanks[1], p = shell(gs, 0, 15.1, 0, -300);
@@ -329,7 +329,7 @@ describe("DOS Force Shield reflection", () => {
     gs._step_flight();
     expect([p.px, p.py]).toEqual([160, 144]);
     expect(p.vx).toBeCloseTo(0, 10); expect(p.vy).toBeCloseTo(210, 10);
-    expect(t.shield_hp).toBe(97);
+    expect(t.shield_hp).toBe(92);
   });
   it("lets an outgoing shot cross the outline without sticking or spending HP", () => {
     const gs = game(42), t = gs.tanks[1], p = shell(gs, 0, 14, 0, 300);
@@ -342,19 +342,50 @@ describe("DOS Force Shield reflection", () => {
       const gs = game(42), t = gs.tanks[1], p = shell(gs, dx, dy, vx, vy);
       for (let tick = 0; tick < 200; tick++) gs._step_flight();
       expect(p.active).toBe(true);
-      expect(t.shield_hp).toBe(97);
+      expect(t.shield_hp).toBe(92);
       expect(Math.sign(p.vx)).toBe(Math.sign(dx));
       expect(Math.hypot(p.px - t.x, p.py - t.y)).toBeGreaterThan(25);
     });
   }
-  it("reflects and charges again when a previously reflected shot returns", () => {
-    const gs = game(42), t = gs.tanks[1], p = shell(gs, 0, 15.1, 0, -300);
+  for (const mode of ["SEQUENTIAL", "SYNCHRONOUS", "SIMULTANEOUS"]) {
+    it(`reflects and charges again when a shot returns during ${mode} play`, () => {
+      const gs = game(42, mode), t = gs.tanks[1], p = shell(gs, 0, 15.1, 0, -300);
+      gs._step_flight();
+      expect(t.shield_hp).toBe(92);
+      // Gravity returns the reflected shot at roughly 210 px/s, for a second 5-HP charge.
+      for (let tick = 0; tick < 2000 && t.shield_hp === 92; tick++) gs._step_flight();
+      expect(p.active).toBe(true);
+      expect(p.vy).toBeGreaterThan(0);
+      expect(t.shield_hp).toBe(87);
+    });
+  }
+});
+
+describe("browser shield impact costs", () => {
+  for (const mode of ["SEQUENTIAL", "SYNCHRONOUS", "SIMULTANEOUS"]) {
+    it(`breaks a full Standard Shield on the fourth missile in ${mode} play`, () => {
+      const gs = game(41, mode), target = gs.tanks[1];
+      for (const remaining of [75, 50, 25, 0]) {
+        const shot = shell(gs, 0, 15.1, 0, -300);
+        gs._step_flight();
+        expect(shot.active).toBe(false);
+        expect([target.shield_hp, target.health]).toEqual([remaining, 100]);
+      }
+      expect(target.shield_item).toBe(0);
+      expect(target.hits_this_round[0]).toBe(4);
+    });
+  }
+  // Fixed browser balance examples, including round-half-to-even in both directions.
+  it.each([
+    [20, 100, 100, 100], [100, 100, 98, 100], [300, 100, 92, 100],
+    [600, 100, 85, 100], [1000, 100, 75, 100], [300, 5, 0, 97],
+  ])("reflects speed %i at %i shield HP, leaving %i shield and %i hull", (speed, hp, shield, hull) => {
+    const gs = game(42), t = gs.tanks[1];
+    t.shield_hp = hp;
+    const p = shell(gs, 0, 15.1, 0, -speed);
     gs._step_flight();
-    expect(t.shield_hp).toBe(97);
-    // Let gravity return this same shell to the same painted top pixel.
-    for (let tick = 0; tick < 2000 && t.shield_hp === 97; tick++) gs._step_flight();
+    expect([t.shield_hp, t.health]).toEqual([shield, hull]);
+    expect(p.vy).toBeCloseTo(0.7 * speed, 10);
     expect(p.active).toBe(true);
-    expect(p.vy).toBeGreaterThan(0);
-    expect(t.shield_hp).toBe(95);
   });
 });

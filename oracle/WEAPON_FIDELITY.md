@@ -37,7 +37,8 @@ instantaneous scatter explosions. Trails stop at terrain, tanks, or field edges.
 Their landing bursts have scaled radii of 15–24. The five VGA color ramps come
 from `DS:1f62`; the colored circles remain during the palette cycle. Cleanup ends
 with the ordinary scaled radius-40 blast referenced at `2dce:05c5`. A shield
-intercepts the original projectile with a 10-point chip and no chain.
+intercepts the original projectile and ends the chain. The interception costs
+up to 10 shield HP in DOS and 25 in the browser.
 
 The DOS fired range is exactly `x + random(160) - 80`, clipped to the field.
 The browser uses this range and the radius-20 opening burst on Normal, and
@@ -54,8 +55,9 @@ above limit total births on Normal. Medium and Large increase the browser’s
 total birth budget. A head without neighboring dirt fires a charge and
 retires. `251b:017f` applies rounded radial damage multiplied by item index + 1;
 the radius is `10 * explosion_scale` (`DS:0b1c`). Charges briefly paint red stipple
-and remove those pixels. Direct tank contact chips 10 points; a shield absorbs
-the chip without spilling damage into the hull.
+and remove those pixels. Direct tank contact chips 10 points. Shield-ring
+contact costs up to 10 shield HP in DOS and 25 in the browser. The hull is
+safe on the hit that breaks the shield.
 
 Terrain settling waits for the weapon effect to finish. The old implementation
 dropped only the first dirt run in each column, leaving deeper Sandhog tunnels

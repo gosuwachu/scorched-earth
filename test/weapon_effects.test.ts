@@ -246,7 +246,7 @@ describe("game integration", () => {
       expect(run()).toEqual(run());
     });
   }
-  for (const idx of [22, 23, 24]) for (const shield of [0, 5, 100]) {
+  for (const idx of [19, 20, 21, 22, 23, 24]) for (const shield of [0, 5, 100]) {
     it(`item ${idx} chips direct contact instead of killing, shield=${shield}`, () => {
       const gs = game();
       const target = gs.tanks[1]; target.shield_hp = shield;
@@ -254,18 +254,18 @@ describe("game integration", () => {
       gs.projectiles.push(p);
       gs._resolve_hit(p, [shield ? "shield" : "tank", target, target.x, target.y]);
       expect(target.health).toBe(shield ? 100 : 90);
-      expect(target.shield_hp).toBe(Math.max(0, shield - 10));
+      expect(target.shield_hp).toBe(Math.max(0, shield - 25));
       expect(p.active).toBe(false);
       expect(p.weaponEffect).toBeUndefined();
     });
   }
-  it("Funky Bomb fizzles against a shield with a 10-HP chip", () => {
+  it("Funky Bomb fizzles against a shield with a 25-HP chip", () => {
     const gs = game();
     const target = gs.tanks[1]; target.shield_hp = 100;
     const p = new Projectile(gs.tanks[0], ITEMS[5], target.x, target.y, 0, -1);
     gs.projectiles.push(p);
     gs._resolve_hit(p, ["shield", target, target.x, target.y]);
-    expect(target.shield_hp).toBe(90);
+    expect(target.shield_hp).toBe(75);
     expect(p.active).toBe(false);
     expect(gs.projectiles.some((p) => p.weaponEffect)).toBe(false);
   });

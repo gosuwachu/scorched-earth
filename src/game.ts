@@ -1843,9 +1843,8 @@ export class GameState {
     // exact zero components at axial contacts, so the outgoing sign guard
     // cannot mistake trig roundoff for another incoming shot next step.
     const projection = 2 * (evx * ndx + evy * ndy) / (ndx * ndx + ndy * ndy);
-    // 2a4a:26ba..2713: Force reflection costs round(speed / 100), before
-    // multiplying speed by 0.7. It is not the ordinary ten-point impact.
-    const amount = pyRound(Math.sqrt(evx * evx + evy * evy) / 100);
+    const incomingSpeed = Math.sqrt(evx * evx + evy * evy);
+    const amount = pyRound(incomingSpeed / C.FORCE_REFLECT_SPEED_PER_HP);
     damage.apply_tank_damage(this as unknown as damage.State, t, amount);
     proj.vx = (evx - projection * ndx) * C.FORCE_REFLECT_RESTITUTION;
     proj.vy = (evy - projection * ndy) * C.FORCE_REFLECT_RESTITUTION;
@@ -1941,9 +1940,9 @@ export class GameState {
     }
     if (wb.fizzleUnsplit(this as unknown as wb.BState, proj as unknown as wb.BProjectile)) return;
     if ((kind === "tank" || kind === "shield") && tank !== null) {
-      // Actual handlers: 251b:000a (Sandhog) and 2dce:0000 (Funky).
-      // Sandhog contact chips 10 HP; a Funky intercepted by a shield chips
-      // 10 and fizzles. Neither shield interception spills into the hull.
+      const shieldChip = Math.min(damage.SHIELD_CHIP_FULL, tank.shield_hp);
+      // 251b:000a: Sandhogs and diggers deal 10 on tank contact.
+      // 2dce:0000: an intercepted Funky fizzles before starting its chain.
       if (beh === "sandhog" || beh === "digger" || (beh === "funky" && shield)) {
         const previousShooter = this.current_shooter;
         const previousWeapon = this.current_weapon;
@@ -1951,7 +1950,7 @@ export class GameState {
         this.current_weapon = proj.weapon;
         try {
           damage.apply_tank_damage(this as unknown as damage.State, tank as unknown as damage.Tank,
-            shield ? Math.min(10, tank.shield_hp) : 10);
+            shield ? shieldChip : 10);
         } finally {
           this.current_shooter = previousShooter;
           this.current_weapon = previousWeapon;
@@ -1982,18 +1981,9 @@ export class GameState {
         return;
       }
       if (shield && beh !== "laser") {
-        if (beh === "digger") {
-          proj.active = false; // digger fizzles on a tank
-        } else {
-          damage.apply_tank_damage(this as unknown as damage.State, tank as unknown as damage.Tank, Math.min(10, tank.shield_hp));
-          sfx.play("shield_hit", this.cfg.is_on("SOUND"));
-          proj.active = false;
-        }
-        return;
-      }
-      if (beh === "digger") {
-        proj.active = false; // fizzle (no damage)
-        sfx.play("fizzle", this.cfg.is_on("SOUND"));
+        damage.apply_tank_damage(this as unknown as damage.State, tank, shieldChip);
+        sfx.play("shield_hit", this.cfg.is_on("SOUND"));
+        proj.active = false;
         return;
       }
       // Latch the directly-hit tank (DAT_5f38_e1e4/e1e6, set during the

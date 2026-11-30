@@ -116,8 +116,8 @@ describe("guided flight integration", () => {
     const p = new Projectile(owner, ITEMS[0], target.x, target.y - 40, 0, -100);
     guidance.attach(owner, gs.cfg, ITEMS[0], p); gs.projectiles.push(p);
     for (let i = 0; i < 2000 && target.shield_hp === 100; i++) gs._step_flight();
-    // Steering reaches the 1000 speed cap: Force reflection costs ten HP.
-    expect(target.shield_hp).toBe(90); expect(target.health).toBe(100);
+    // Steering reaches the 1000 speed cap, so Force reflection costs 25 HP.
+    expect(target.shield_hp).toBe(75); expect(target.health).toBe(100);
     expect(p.vy).toBeGreaterThan(0); expect(p.active).toBe(true);
   });
   it("Lazy Boy's separate callback bypasses Force Shield and reaches the chosen tank", () => {

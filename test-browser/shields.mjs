@@ -43,12 +43,24 @@ try {
     }
     if (magnetic && scenario === "slow") assert.equal(last.shield, item === 40 ? 55 : 200);
     if (item === 41 || item === 43 || (item === 44 && scenario === "fast")) {
-      assert.equal(last.shield, (item === 41 ? 100 : item === 43 ? 150 : 200) - 10);
+      assert.equal(last.shield, (item === 41 ? 100 : item === 43 ? 150 : 200) - 25);
       assert.equal(last.health, 100);
     }
     if (item === 40 && scenario === "fast") assert.equal(last.health, 0);
-    if (item === 42 && (scenario === "top" || side)) assert.equal(last.shield, 97);
+    if (item === 42 && (scenario === "top" || side)) assert.equal(last.shield, 92);
     summary.push({ item, scenario, samples });
+  }
+
+  // The same 300 px/s shell breaks either 5-HP ring. Only reflection spills into the hull.
+  for (const [item, health, reflected] of [[41, 100, false], [42, 97, true]]) {
+    await page.evaluate((i) => window.startShieldDemo(i, "left", 5), item);
+    const before = await page.evaluate(() => window.advanceShieldDemo(0));
+    const after = await page.evaluate(() => window.advanceShieldDemo(1));
+    assert.deepEqual([before.shield, before.health], [5, 100]);
+    assert.deepEqual([after.shield, after.health, after.active], [0, health, reflected]);
+    if (reflected) assert.ok(after.vx < 0);
+    await page.locator("#game").screenshot({ path: `${out}/${item}-low-hp-impact.png` });
+    summary.push({ item, scenario: "low-hp-impact", samples: [before, after] });
   }
 
   // Real muzzle-to-impact flights, armed through the player control panel.
@@ -65,7 +77,7 @@ try {
     assert.equal(last.active, false, `${item}/${scenario} never finished`);
     assert.equal(last.lifted, item !== 0 && slow, `${item}/${scenario} reversal`);
     assert.equal(last.health, item === 0 || (item === 40 && !slow) ? 0 : 100);
-    if (item === 44) assert.equal(last.shield, slow ? 200 : 190);
+    if (item === 44) assert.equal(last.shield, slow ? 200 : 175);
     summary.push({ item, scenario, samples });
   }
 

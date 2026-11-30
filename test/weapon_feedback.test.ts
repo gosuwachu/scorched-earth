@@ -175,27 +175,27 @@ describe("shield pixels and swept contacts", () => {
     for (let y = -17; y <= 17; y++) for (let x = -17; x <= 17; x++)
       expect(shieldContains(f.item, x, y)).toBe(f.pixels.some(([px, py]) => px === x && py === y));
   });
-  for (const item of [41, 43, 44]) for (const hp of [5, 10, 100]) it(`item ${item}, ${hp} HP intercepts once without hull overflow`, () => {
+  for (const item of [41, 43, 44]) for (const hp of [5, 25, 100]) it(`item ${item}, ${hp} HP intercepts once without hull overflow`, () => {
     const gs = game(), t = equip(gs, item, hp), p = sweep(gs);
     const hit = gs._check_collision(p)!;
     expect(hit[0]).toBe("shield"); expect(hit[2]).toBeLessThan(t.x - t.half_width);
     gs._resolve_hit(p, hit);
-    expect(t.shield_hp).toBe(Math.max(0, hp - reference.shield_chip));
+    expect(t.shield_hp).toBe(Math.max(0, hp - 25));
     expect(t.health).toBe(100); expect(p.active).toBe(false); expect(gs.projectiles).toHaveLength(0);
-    if (hp <= 10) expect(gs._check_collision(sweep(gs))?.[0]).toBe("tank");
+    if (hp <= 25) expect(gs._check_collision(sweep(gs))?.[0]).toBe("tank");
   });
   it("detects a tangent at the very top of the shield", () => {
     const gs = game(); equip(gs);
     expect(gs._check_collision(sweep(gs, 1, 144))?.[0]).toBe("shield");
     expect(gs._check_collision(sweep(gs, 1, 143))).toBeNull();
   });
-  it("reflects at the outline and charges the original speed-based Force damage", () => {
+  it("reflects at the outline and charges the speed-based Force cost once", () => {
     const gs = game(), t = equip(gs, 42), p = sweep(gs);
     gs._resolve_hit(p, gs._check_collision(p)!);
     expect(p.active).toBe(true); expect(p.vx).toBeCloseTo(-210); expect(p.vy).toBeCloseTo(0);
-    expect(t.shield_hp).toBe(97); expect(t.health).toBe(100);
+    expect(t.shield_hp).toBe(92); expect(t.health).toBe(100);
     step(p, gs.cfg, 1 / 20); // also save the outgoing movement velocity for the next collision scan
-    expect(gs._check_collision(p)).toBeNull(); expect(t.shield_hp).toBe(97);
+    expect(gs._check_collision(p)).toBeNull(); expect(t.shield_hp).toBe(92);
   });
   it("lets shells pass the Mag Deflector arcs", () => {
     const gs = game(); equip(gs, 40, 55);

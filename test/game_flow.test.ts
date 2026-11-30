@@ -1625,7 +1625,7 @@ describe("game_flow: coverage edge branches (differential)", () => {
     expect(b.vy_after).toBeCloseTo(E.mag_farx.vy_after, 12);
   });
 
-  it("digger chips ten on a shielded tank (1675)", () => {
+  it("digger deals ten on tank-body contact behind the shield ring (1675)", () => {
     const gs = build(makeCfg({ MAXROUNDS: 10, INITIAL_CASH: 0, MAX_WIND: 0 }), 1, P2);
     gs.new_game();
     const tg = gs.tanks[1];
