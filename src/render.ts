@@ -1326,12 +1326,18 @@ export class Renderer {
           tupRgb(lutGet(this._active, effect.tank.color)));
     } else if (effect.kind === "fluid" && !effect.dirt) {
       for (const point of effect.points) surf.set_at(point, effect.flowColor);
-      for (const flame of effect.flames ?? []) {
+      for (const flame of effect.flames) {
         const color = flameColor(flame.color, effect.cycle);
-        for (let dy = -flame.r; dy <= flame.r; dy++) for (let dx = -flame.r; dx <= flame.r; dx++) {
-          const x = flame.x + dx, y = flame.y + dy;
-          if (dx * dx + dy * dy <= flame.r * flame.r && !C.is_dirt(gridAt(state.terrain.grid, this.w, this.h, x, y)))
-            surf.set_at([x, y], color);
+        // Large plumes cover thousands of pixels. Paint each visible run with one canvas call.
+        for (let y = Math.max(0, flame.y - flame.r); y <= Math.min(this.h - 1, flame.y + flame.r); y++) {
+          const half = Math.floor(Math.sqrt(flame.r ** 2 - (y - flame.y) ** 2));
+          const right = Math.min(this.w - 1, flame.x + half);
+          let start = Math.max(0, flame.x - half);
+          for (let x = start; x <= right + 1; x++) {
+            if (x <= right && !C.is_dirt(gridAt(state.terrain.grid, this.w, this.h, x, y))) continue;
+            if (x > start) surf.fill(color, [start, y, x - start, 1]);
+            start = x + 1;
+          }
         }
       }
     } else if (effect.kind === "soil" && effect.mode === "riot") {

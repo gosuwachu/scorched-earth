@@ -39,19 +39,19 @@ from `DS:1f62`; the colored circles remain during the palette cycle. Cleanup end
 with the ordinary scaled radius-40 blast referenced at `2dce:05c5`. A shield
 intercepts the original projectile with a 10-point chip and no chain.
 
-The fired range is exactly `x + random(160) - 80`, clipped to the field, and
-does not scale with resolution or explosion size. The Funky tank-death case
-(`271b:01f2`) instead passes -1 to `2dce:01b4`; its branch at `01e9` picks
-destinations across the entire clip width, with the right endpoint exclusive.
-These two modes now have separate callers. The fixed pixel range naturally
-occupies a smaller fraction of a wider browser battlefield.
+The DOS fired range is exactly `x + random(160) - 80`, clipped to the field.
+The browser uses this range and the radius-20 opening burst on Normal, and
+expands both on Medium and Large. The Funky tank-death case (`271b:01f2`)
+passes -1 to `2dce:01b4`. Its branch at `01e9` picks destinations across the
+entire clip width, with the right endpoint exclusive.
 
 Sandhogs follow available neighboring dirt instead of homing on a tank. The
 direction and widening tables are at `DS:0ad6` and `DS:0af6`. `251b:03f1` consumes
 a direction choice, then applies direction persistence with a 20-step counter.
 `251b:0665` widens tunnels randomly, advances the heads, and creates a branch
 every eight eligible ticks. There are at most 20 live heads; the table values
-above limit total births. A head without neighboring dirt fires a charge and
+above limit total births on Normal. Medium and Large increase the browser’s
+total birth budget. A head without neighboring dirt fires a charge and
 retires. `251b:017f` applies rounded radial damage multiplied by item index + 1;
 the radius is `10 * explosion_scale` (`DS:0b1c`). Charges briefly paint red stipple
 and remove those pixels. Direct tank contact chips 10 points; a shield absorbs

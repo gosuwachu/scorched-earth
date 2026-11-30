@@ -124,11 +124,11 @@ const optionHelp: Readonly<Record<string, OptionHelp>> = {
   HOSTILE_ENVIRONMENT: { text: "Allows environmental lightning to damage tanks. When off, lightning remains visible but does no damage." },
   TUNNELLING: { text: "Lets eligible shots burrow through dirt, losing speed quickly before exploding. Fast shots can emerge from thin terrain. Contact Triggers force impact on the surface." },
   EXPLOSION_SCALE: {
-    text: "Changes blast sizes and their reach, not the display zoom.",
+    text: "Sets how much ground a weapon affects, including blasts, napalm, dirt, and tunnels.",
     values: {
-      NORMAL: "Normal: uses the smallest blast scale.",
-      MEDIUM: "Medium: uses larger blasts.",
-      LARGE: "Large: uses the largest blasts.",
+      NORMAL: "Normal uses each weapon’s original footprint.",
+      MEDIUM: "Medium spreads weapon effects over a larger area.",
+      LARGE: "Large gives weapon effects their widest reach.",
     },
   },
   ARMS: { text: "Limits which equipment tiers the shop offers, from 0 to 4. Higher levels allow more advanced weapons and defenses; 4 allows all tiers." },

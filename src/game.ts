@@ -219,7 +219,6 @@ export class GameState {
   message: string;
   ranking: Tank[];
   winner: Tank | null;
-  explosion_scale: number;
   mtn_ranges: unknown[];
   awaiting_human: boolean;
   pendingTarget: targeting.TargetRequest | null = null;
@@ -301,7 +300,6 @@ export class GameState {
     this.message = "";
     this.ranking = [];
     this.winner = null;
-    this.explosion_scale = this._scale_factor();
     // real scanned mountains live at the project root in Python; the browser/Node
     // port has no MTN file list here (terrain.generate tolerates an empty list).
     this.mtn_ranges = [];
@@ -360,9 +358,14 @@ export class GameState {
     this.talk = null; // talk pools, loaded in new_game
   }
 
-  _scale_factor(): number {
-    // 33a1:1061: 320-wide mode has its own radius scale.
-    return (this.w === 320 ? [0.5, 0.75, 1] : [1, 2, 3])[this.cfg.explosion_scale];
+  get weaponAreaScale(): number {
+    // Relative to the Normal footprint, including effects with fixed DOS sizes.
+    return 1 + this.cfg.explosion_scale * (this.w === 320 ? 0.5 : 1);
+  }
+
+  get explosion_scale(): number {
+    // 33a1:1061: ordinary blasts start at half radius in 320-wide mode.
+    return this.weaponAreaScale * (this.w === 320 ? 0.5 : 1);
   }
 
   /** CPython random.shuffle(x) in place: Fisher-Yates with j = _randbelow(i+1),

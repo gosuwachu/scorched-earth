@@ -5,6 +5,7 @@ import { createGameState, FIRING, SETTLE, SIM_LIVE, SYNC_VOLLEY } from "../src/g
 import { Projectile } from "../src/objects";
 import { ITEMS } from "../src/weapons";
 import { Rng } from "../src/rng";
+import { pyRound } from "../src/damage";
 import * as C from "../src/constants";
 import * as wb from "../src/weapon_behaviors";
 import {
@@ -14,7 +15,7 @@ import {
 
 const reference = JSON.parse(readFileSync(new URL("./fixtures/dos_weapons.json", import.meta.url), "utf8"));
 
-function game(seed = 1, scale = 1) {
+function game(seed = 1, setting = "NORMAL", width = 360) {
   const cfg = new Config();
   cfg.SOUND = "OFF";
   cfg.TALKING_TANKS = "OFF";
@@ -22,15 +23,15 @@ function game(seed = 1, scale = 1) {
   cfg.MAX_WIND = 0;
   cfg.FALLING_TANKS = "OFF";
   cfg.SKY = "PLAIN";
-  const gs = createGameState(cfg, 320, 240, seed);
+  cfg.EXPLOSION_SCALE = setting;
+  const gs = createGameState(cfg, width, 240, seed);
   gs.add_player("Owner", 0, 0, 0);
   gs.add_player("Target", 0, 0, 1);
   gs.new_game();
   gs.terrain.grid.fill(C.COL_SKY);
-  for (let x = 0; x < 320; x++) for (let y = 120; y < 239; y++) gs.terrain.write(x, y, C.COL_DIRT);
+  for (let x = 0; x < width; x++) for (let y = 120; y < 239; y++) gs.terrain.write(x, y, C.COL_DIRT);
   gs.tanks.forEach((t, i) => { t.x = i ? 290 : 30; t.y = 119; t.health = 100; t.alive = true; });
   gs.current_shooter = gs.tanks[0];
-  gs.explosion_scale = scale;
   gs.phase = FIRING;
   return gs;
 }
@@ -88,7 +89,7 @@ describe("Funky Bomb lifecycle", () => {
   });
   it("clamps scatter destinations at either edge", () => {
     for (const x of [1, 318]) {
-      const gs = game();
+      const gs = game(1, "NORMAL", 320);
       const e = shot(gs, 5, x).weaponEffect as FunkyEffect;
       expect(e.targets.every((x) => x >= 1 && x <= 318)).toBe(true);
     }
@@ -162,7 +163,7 @@ describe("Sandhog dirt search and charges", () => {
   });
   it("wraps tunnels only with the wrap wall setting", () => {
     const run = (elastic: number) => {
-      const gs = game();
+      const gs = game(1, "NORMAL", 320);
       gs.cfg.live_elastic = elastic;
       gs.terrain.grid.fill(C.COL_SKY);
       gs.terrain.write(1, 120, C.COL_DIRT);
@@ -174,9 +175,11 @@ describe("Sandhog dirt search and charges", () => {
     expect(run(1)).toEqual([318, 120]);
     expect(run(5)).toBeNull();
   });
-  for (const idx of [22, 23, 24]) for (const scale of [1, 1.5, 2]) {
-    it(`terminates and respects the active/total budget for item ${idx}, scale ${scale}`, () => {
-      const gs = game(42, scale);
+  for (const idx of [19, 20, 21, 22, 23, 24]) for (const [setting, scale] of [["NORMAL", 1], ["MEDIUM", 1.5], ["LARGE", 2]] as const) {
+    it(`terminates and respects the active/total budget for item ${idx} on ${setting}`, () => {
+      const gs = game(42, setting, 320);
+      const base = idx < 22 ? 2 * Math.abs(ITEMS[idx].blast) : ITEMS[idx].warheads;
+      const expected = pyRound(base * scale);
       const p = shot(gs, idx, 160, 180);
       const e = p.weaponEffect as SandhogEffect;
       let maxActive = 0;
@@ -188,8 +191,8 @@ describe("Sandhog dirt search and charges", () => {
       expect(p.active).toBe(false);
       expect(maxActive).toBeLessThanOrEqual(20);
       expect(e.spawned).toBeGreaterThan(1);
-      expect(e.spawned).toBeLessThanOrEqual(ITEMS[idx].warheads);
-      expect(e.remaining + e.spawned).toBe(ITEMS[idx].warheads);
+      expect(e.spawned).toBeLessThanOrEqual(expected);
+      expect(e.remaining + e.spawned).toBe(expected);
       expect(e.tunnels).toHaveLength(0);
     });
   }

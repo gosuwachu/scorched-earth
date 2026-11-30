@@ -915,12 +915,14 @@ function laserRangeDemo(power: number, dirt = false) {
 }
 Object.assign(window, { laserRangeDemo });
 
-function startWeaponDemo(idx: number, terrain = "flat"): void {
-  const gs = buildState(42, { SKY: "PLAIN", FALLING_TANKS: "OFF", MTN_PERCENT: 0, SUSPEND_DIRT: 0 });
+function startWeaponDemo(idx: number, terrain = "flat", scale = "NORMAL"): void {
+  const gs = buildState(42, { SKY: "PLAIN", FALLING_TANKS: "OFF", MTN_PERCENT: 0, SUSPEND_DIRT: 0, EXPLOSION_SCALE: scale });
   driveToAim(gs);
   gs.terrain.grid.fill(C.COL_SKY);
   for (let x = 0; x < W; x++) {
-    const surface = terrain === "hill" ? Math.round(H * 0.62 - 100 * Math.sin(x / W * Math.PI)) : Math.round(H * 0.55);
+    let surface = Math.round(H * 0.55);
+    if (terrain === "hill") surface = Math.round(H * 0.62 - 100 * Math.sin(x / W * Math.PI));
+    if (terrain === "basin" && Math.abs(x - W / 2) < 20) surface += 16;
     for (let y = surface; y < H - 1; y++) gs.terrain.write(x, y, C.DIRT_SHADE_LO + 8);
   }
   gs.tanks.forEach((t, i) => { t.x = i ? W - 100 : 100; t.y = gs.terrain.column_top(t.x) - 1; });

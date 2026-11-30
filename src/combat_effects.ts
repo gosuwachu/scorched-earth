@@ -23,6 +23,7 @@ export interface SoilEffect {
 }
 export interface FluidEffect {
   kind: "fluid";
+  scale: number;
   dirt: boolean; hot: boolean; phase: "flow" | "ignite" | "burn" | "cleanup";
   frontier: Point[]; points: Point[]; occupied: Set<number>;
   samples: Point[]; limit: number; clock: number;
@@ -184,7 +185,7 @@ export function startFluid(state: BState, shot: BProjectile, x: number, y: numbe
     }
   }
   while (y > 2 && state.terrain.is_solid(x, y)) y--;
-  const effect: FluidEffect = { kind: "fluid", dirt, hot: shot.weapon.idx === 9, phase: "flow",
+  const effect: FluidEffect = { kind: "fluid", scale: state.weaponAreaScale, dirt, hot: shot.weapon.idx === 9, phase: "flow",
     frontier: [[x, y]], points: [[x, y]], occupied: new Set([y * state.terrain.w + x]), samples: [[x, y]],
     limit: dirt || shot.weapon.idx === 9 ? 20 : 15, clock: 0, flames: [],
     emitter: 0, row: 0, height: 0, flameX: x, cycle: 0, flowCycle: [0, 0], flowColor: [240, 80, 80] };
@@ -202,7 +203,7 @@ export function startFluid(state: BState, shot: BProjectile, x: number, y: numbe
 
 /** 2d4f:0258: six tall flame plumes, not ballistic fireworks. */
 export function startDeathFlames(state: BState, shot: BProjectile, x: number, y: number): void {
-  const e: FluidEffect = { kind: "fluid", dirt: false, hot: false, phase: "ignite", frontier: [], points: [],
+  const e: FluidEffect = { kind: "fluid", scale: 1, dirt: false, hot: false, phase: "ignite", frontier: [], points: [],
     occupied: new Set(), samples: Array.from({ length: 6 }, () => [x, y]), limit: 0, clock: 0, flames: [],
     emitter: 0, row: 0, height: 0, flameX: x, cycle: 0, death: true, flowCycle: [0, 0], flowColor: [240, 80, 80] };
   controller(state, shot, e);
@@ -228,19 +229,21 @@ function stepFluid(state: BState, shot: BProjectile, e: FluidEffect): void {
     return ([[x, y + 1], [sideX(x + side), y], [sideX(x - side), y], [x, y - 1]] as Point[])
       .find(([xx, yy]) => free(xx, yy));
   };
+  // A wider pool carries the same number of emitters farther across the terrain.
+  const sampleSpacing = 20 * e.scale, queueCapacity = 100 * e.scale;
+  const maxSteps = 1000 * e.scale;
   let full = false;
-  for (let step = 0; step < 8 && e.frontier.length && e.samples.length < e.limit && e.clock++ < 1000; step++) {
+  for (let step = 0; step < 8 * e.scale && e.frontier.length && e.samples.length < e.limit && e.clock++ < maxSteps; step++) {
     e.frontier.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
     const parent = e.frontier[0], [x, y] = parent;
     const next = nextPoint(x, y);
     if (next) {
-      // 36e6:03ac..0407 deposits before attempting allocation. The 100 slots
-      // bound the live queue, not the number of pixels ever deposited.
-      full = e.frontier.length === 100;
+      // 36e6:03ac..0407 deposits before attempting allocation of a live slot.
+      full = e.frontier.length >= queueCapacity;
       if (!full) e.frontier.push(next);
       e.points.push(next); e.occupied.add(next[1] * w + next[0]);
       if (e.dirt) state.terrain.write(next[0], next[1], e.dirtColors![state.rng.pick(e.dirtColors!.length)]);
-      if ((e.points.length - 1) % 20 === 0) e.samples.push(next);
+      if ((e.points.length - 1) % sampleSpacing === 0) e.samples.push(next);
     }
     // 36e6:013e/0437 cycles the flowing fuel palette on odd deposits,
     // consuming two draws even when sound is disabled.
@@ -254,7 +257,7 @@ function stepFluid(state: BState, shot: BProjectile, e: FluidEffect): void {
     if (!nextPoint(x, y)) e.frontier.splice(e.frontier.indexOf(parent), 1);
     if (full) break;
   }
-  if (!full && e.frontier.length && e.samples.length < e.limit && e.clock < 1000) return;
+  if (!full && e.frontier.length && e.samples.length < e.limit && e.clock < maxSteps) return;
   if (e.dirt) { shot.active = false; return; }
   e.phase = "ignite"; e.clock = 0;
 }
@@ -267,9 +270,9 @@ function growFlame(state: BState, e: FluidEffect): void {
     e.flameX = sx + (e.death ? state.rng.pick(11) - 5 : 0);
     e.height = (e.death ? 10 : 5) + state.rng.pick(10);
   }
-  const x = e.flameX, y = sy - 2 * e.row;
+  const x = damage.pyRound(e.flameX), y = sy - 2 * e.row * e.scale;
   for (let band = 0; band < 3 && e.height - e.row > band * 2; band++) {
-    const r = (e.height - e.row - band * 2) >> 1;
+    const r = Math.floor((e.height - e.row - band * 2) * e.scale / 2);
     e.flames.push({ x, y, r, color: 199 - band * 10 });
     if (!e.death) {
       for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
@@ -279,13 +282,13 @@ function growFlame(state: BState, e: FluidEffect): void {
     }
     sfx.beep(state.rng.pick(50), 8, state.cfg.is_on("SOUND"));
   }
-  e.flameX += state.rng.pick(5) - 2;
+  e.flameX += (state.rng.pick(5) - 2) * e.scale;
   if (++e.row < e.height) return;
   e.cycle++;
   if (!e.death) sfx.beep(state.rng.pick(50), 8, state.cfg.is_on("SOUND"));
   // Each sample is a heat source, not a generic circular explosion.
   if (!e.death) for (const t of state.tanks) {
-    const d = Math.sqrt((t.x - sx) ** 2 + (t.y - sy) ** 2);
+    const d = Math.sqrt((t.x - sx) ** 2 + (t.y - sy) ** 2) / e.scale;
     if (d < (e.hot ? 40 : 25)) damage.apply_tank_damage(state, t, damage.pyRound((e.hot ? 50 : 30) - d));
   }
   e.row = 0; e.height = 0;

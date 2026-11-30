@@ -12,14 +12,14 @@ import { sfx } from "../src/sound";
 import { Rng } from "../src/rng";
 import * as wb from "../src/weapon_behaviors";
 
-function game(h = 240) {
+function game(h = 240, width = 320) {
   const cfg = new Config();
   Object.assign(cfg, { SOUND: "OFF", TALKING_TANKS: "OFF", INITIAL_CASH: 0, MAX_WIND: 0, FALLING_TANKS: "OFF" });
-  const gs = createGameState(cfg, 320, h, 42);
+  const gs = createGameState(cfg, width, h, 42);
   gs.add_player("A", 0, 0, 0); gs.add_player("B", 0, 0, 1); gs.new_game();
   gs.terrain.grid.fill(0);
   gs.tanks.forEach((t, i) => { t.x = i ? 160 : 30; t.y = 159; t.health = 100; t.alive = true; });
-  gs.current_shooter = gs.tanks[0]; gs.phase = FIRING; gs.explosion_scale = 1;
+  gs.current_shooter = gs.tanks[0]; gs.phase = FIRING;
   return gs;
 }
 type Game = ReturnType<typeof game>;
@@ -90,21 +90,81 @@ describe("DOS fluid queue and visible flame progression", () => {
   });
 });
 
-describe("Funky targeting variants", () => {
-  it("keeps the fired range in pixels and sends death targets across the field", () => {
-    const targets = (death: boolean) => {
-      const gs = game(); gs.explosion_scale = 3;
-      const draws = [0, 0, 159, 80, 40, 120];
-      gs.rng = { pick: () => draws.shift()! } as unknown as Rng;
-      if (death) gs.combat_throe("funky", 160, 100);
-      else {
-        const p = new Projectile(gs.tanks[0], ITEMS[5], 160, 100, 0, 0);
-        startFunky(state(gs), projectile(p), 160, 100); gs.projectiles.push(p);
+describe("browser weapon scale", () => {
+  for (const width of [320, 1024]) for (const [level, setting] of ["NORMAL", "MEDIUM", "LARGE"].entries()) {
+    const scale = (width === 320 ? [1, 1.5, 2] : [1, 2, 3])[level];
+    it(`${setting} scales the fuel and Liquid Dirt deposited on a flat and in a well at width ${width}`, () => {
+      for (const well of [false, true]) for (const idx of [8, 9, 28]) {
+        const gs = game(300, width);
+        gs.cfg.EXPLOSION_SCALE = setting;
+        const x = well ? width / 2 : width - 4;
+        for (let col = 0; col < width; col++) {
+          const top = well && col >= x - 10 && col < x + 10 ? 250 : 160;
+          gs.terrain.grid.fill(80, col * gs.h + top, (col + 1) * gs.h);
+        }
+        const { p, e } = fluid(gs, idx, x, well ? 249 : 159);
+        for (let frame = 0; frame < 500 && p.active && e.phase === "flow"; frame++) tick(gs, p, e);
+        const deposits = well ? ((idx === 8 ? 15 : 20) - 1) * 20 : 100;
+        expect(e.points).toHaveLength(1 + deposits * scale);
+        if (!well) expect(e.points.at(-1)).toEqual([x - deposits * scale, 159]);
+        if (idx === 28) {
+          expect(p.active).toBe(false);
+          expect(e.points.every(([xx, yy]) => gs.terrain.is_dirt(xx, yy))).toBe(true);
+        } else expect(e.phase).toBe("ignite");
       }
-      return (gs.projectiles[0].weaponEffect as FunkyEffect).targets;
+    });
+    it(`${setting} scales plume geometry, scorch and heat falloff at width ${width}`, () => {
+      for (const idx of [8, 9]) {
+        const gs = game(240, width);
+        gs.cfg.EXPLOSION_SCALE = setting;
+        // Zero draws give a five-row plume. A single emitter isolates its damage boundary.
+        gs.rng = { pick: () => 0 } as unknown as Rng;
+        const x = width / 2, y = 100;
+        const reach = (idx === 8 ? 25 : 40) * scale, peak = idx === 8 ? 30 : 50;
+        for (const distance of [0, 10 * scale, Math.ceil(reach) - 1, Math.ceil(reach)]) {
+          for (let yy = y + 1; yy <= y + 10; yy++) gs.terrain.write(x, yy, 80);
+          const { p, e } = fluid(gs, idx, x, y);
+          e.phase = "ignite";
+          const t = gs.tanks[1];
+          t.x = x + distance; t.y = y; t.shield_hp = 1000;
+          for (let row = 0; row < 5; row++) tick(gs, p, e);
+          expect(e.phase).toBe("burn");
+          const radius = Math.floor(5 * scale / 2);
+          expect(e.flames[0]).toMatchObject({ x, y, r: radius });
+          expect(e.flames.at(-1)?.y).toBe(y - 8 * scale);
+          expect(gs.terrain.read(x, y + radius)).toBe(81);
+          expect(gs.terrain.read(x, y + radius + 1)).toBe(80);
+          if (distance === 0) expect(t.shield_hp).toBe(1000 - peak);
+          else if (distance === 10 * scale) expect(t.shield_hp).toBe(1000 - peak + 10);
+          else if (distance < reach) expect(t.shield_hp).toBeLessThan(1000);
+          else expect(t.shield_hp).toBe(1000);
+        }
+      }
+    });
+  }
+});
+
+describe("Funky targeting variants", () => {
+  it("scales the fired burst and scatter while death targets span the field", () => {
+    const targets = (setting: string, death: boolean) => {
+      const gs = game(240, 1024); gs.cfg.EXPLOSION_SCALE = setting;
+      const draws = [0, 0, 1, 0.5, 0.25, 0.75];
+      gs.rng = { pick: (n: number) => Math.min(n - 1, Math.floor(n * draws.shift()!)) } as unknown as Rng;
+      if (death) gs.combat_throe("funky", 512, 100);
+      else {
+        const p = new Projectile(gs.tanks[0], ITEMS[5], 512, 100, 0, 0);
+        startFunky(state(gs), projectile(p), 512, 100); gs.projectiles.push(p);
+      }
+      return gs.projectiles[0].weaponEffect as FunkyEffect;
     };
-    expect(targets(false)).toEqual([80, 239, 160, 120, 200]);
-    expect(targets(true)).toEqual([1, 160, 81, 41, 121]);
+    for (const [i, setting] of ["NORMAL", "MEDIUM", "LARGE"].entries()) {
+      const extent = 80 * (i + 1), effect = targets(setting, false);
+      expect(effect.targets).toEqual([512 - extent, 511 + extent, 512, 512 - extent / 2, 512 + extent / 2]);
+      expect(effect.bursts[0].radius).toBe(20 * (i + 1));
+      const death = targets(setting, true);
+      expect(death.targets).toEqual([1, 1021, 511, 256, 766]);
+      expect(death.bursts[0].radius).toBe(20);
+    }
   });
 });
 

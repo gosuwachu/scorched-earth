@@ -94,14 +94,15 @@ export function stepWeaponEffect(state: BState, proj: BProjectile): void {
 
 export function startFunky(state: BState, proj: BProjectile, x: number, y: number, spread: "impact" | "field" = "impact"): void {
   const count = 5 + state.rng.pick(6); // 2dce:01c5
-  const extent = Math.abs(proj.weapon.blast);
+  const scale = spread === "impact" ? state.weaponAreaScale : 1;
+  const extent = pyRound(Math.abs(proj.weapon.blast) * scale);
   // 2dce:01e9: death case 271b:01f2 passes -1 for the entire clip width.
   const targets = Array.from({ length: count }, () => spread === "field"
     ? 1 + state.rng.pick(state.terrain.w - 3)
     : Math.max(1, Math.min(state.terrain.w - 2, x + state.rng.pick(2 * extent) - extent)));
   proj.weaponEffect = {
     kind: "funky", age: 0, x, y, targets, index: -1, phase: "grow", hold: 0, arc: null,
-    trails: [], bursts: [{ x, y, radius: 20, grown: 0, color: 0 }],
+    trails: [], bursts: [{ x, y, radius: pyRound(20 * scale), grown: 0, color: 0 }],
   };
   proj.px = proj.sx = x;
   proj.py = proj.sy = y;
@@ -186,8 +187,9 @@ function stepFunky(state: BState, proj: BProjectile, e: FunkyEffect): void {
 
 export function startSandhog(state: BState, proj: BProjectile, x: number, y: number, digger = false): void {
   const tunnel: Tunnel = { x, y, next: null, direction: 0, straight: 20 };
+  const births = digger ? Math.abs(proj.weapon.blast) * 2 : proj.weapon.warheads;
   const effect: SandhogEffect = {
-    kind: "sandhog", digger, tunnels: [tunnel], remaining: (digger ? Math.abs(proj.weapon.blast) * 2 : proj.weapon.warheads) - 1,
+    kind: "sandhog", digger, tunnels: [tunnel], remaining: pyRound(births * state.weaponAreaScale) - 1,
     branchClock: 0, spawned: 1, charges: [],
   };
   chooseTunnelStep(state, tunnel, digger);

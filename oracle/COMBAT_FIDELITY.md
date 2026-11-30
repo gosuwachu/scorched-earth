@@ -50,6 +50,16 @@ they are not DOS parity evidence. Original DOS fixtures remain unchanged.
 scales are 0.5/0.75/1; other modes use 1/2/3. Standard blast damage is rounded
 radial falloff multiplied by item index + 1, clamped above 100 to 110.
 
+The browser also applies the Scale setting to weapon effects whose DOS sizes
+are fixed. Normal uses the original footprint. Relative to Normal, Medium and
+Large use 1.5× and 2× on a 320-pixel field, and 2× and 3× at other widths.
+Napalm and Liquid Dirt scale their live flow capacity and deposit spacing
+between emitters. Napalm also scales plume geometry and heat reach, retaining
+each emitter’s peak damage. Dirt mounds, Dirt Charge spray, aimed riot wedges,
+tunnel birth budgets, and the fired Funky Bomb’s opening burst and scatter
+distance use the same relative factors. The DOS fluid fixtures below describe
+the Normal setting.
+
 Plasma's min/max are the effective Missile/Nuke radius fields in the weapon
 table, not unknown globals. Battery selector `DS:d556` is initialized by the
 name lookup at `26b3:0177`. The charge chooser runs before consuming anything,

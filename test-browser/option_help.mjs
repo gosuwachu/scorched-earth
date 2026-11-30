@@ -125,6 +125,7 @@ export async function checkOptionHelp(page, { click, settled, shot }) {
     ["Physics", "Effect of Walls:", "ELASTIC", ["NONE", "WRAP", "PADDED", "RUBBER", "SPRING", "CONCRETE", "RANDOM", "ERRATIC"], ["None:", "Wrap-around:", "Padded:", "Rubber:", "Spring:", "Concrete:", "Random:", "Erratic:"]],
     ["Play Options", "Mode:", "PLAY_MODE", ["SEQUENTIAL", "SYNCHRONOUS", "SIMULTANEOUS"], ["Sequential:", "Synchronous:", "Simultaneous:"]],
     ["Play Options", "Teams:", "TEAM_MODE", ["NONE", "STANDARD", "CORPORATE", "VICIOUS"], ["None:", "Standard:", "Corporate:", "Vicious:"]],
+    ["Play Options", "Scale:", "EXPLOSION_SCALE", ["NORMAL", "MEDIUM", "LARGE"], ["Normal uses", "Medium spreads", "Large gives"]],
   ]) {
     await page.evaluate(({ key, first }) => { window.onlineApp.cfg[key] = first; }, { key, first: tokens[0] });
     await click(menu);

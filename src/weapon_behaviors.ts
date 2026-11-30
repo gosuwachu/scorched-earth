@@ -119,6 +119,7 @@ export interface BState extends damage.State {
   tanks: BTank[];
   terrain: BTerrain;
   explosion_scale: number;
+  readonly weaponAreaScale: number;
   rng: BRng;
   projectiles: BProjectile[];
   add_explosion(cx: number, cy: number, radius: number, kw?: { [k: string]: unknown }): void;
@@ -240,7 +241,7 @@ function _dirt_settle_sfx(state: BState): void {
 }
 
 function _det_dirt_sphere(state: BState, proj: BProjectile, x: number, y: number): void {
-  startSoil(state, proj, x, y, "sphere", Math.abs(proj.weapon.blast));
+  startSoil(state, proj, x, y, "sphere", pyRound(Math.abs(proj.weapon.blast) * state.weaponAreaScale));
 }
 
 function _det_dirt_slump(state: BState, proj: BProjectile, x: number, y: number): void {
@@ -248,7 +249,7 @@ function _det_dirt_slump(state: BState, proj: BProjectile, x: number, y: number)
 }
 
 function _det_dirt_wedge(state: BState, proj: BProjectile, x: number, y: number): void {
-  startSoil(state, proj, x, y, "spray", Math.trunc(state.terrain.h / 3));
+  startSoil(state, proj, x, y, "spray", pyRound(Math.trunc(state.terrain.h / 3) * state.weaponAreaScale));
 }
 
 function _det_dirt_settle(state: BState, proj: BProjectile, x: number, y: number): void {
@@ -266,7 +267,8 @@ export const RIOT_WEDGE_HALF: { [name: string]: number } = {
 };
 
 function _det_riot_wedge(state: BState, proj: BProjectile, x: number, y: number): void {
-  startSoil(state, proj, x, y, "riot", eff_radius(state, proj.weapon), RIOT_WEDGE_HALF[proj.weapon.name] ?? 45);
+  const radius = pyRound(Math.abs(proj.weapon.blast) * state.weaponAreaScale);
+  startSoil(state, proj, x, y, "riot", radius, RIOT_WEDGE_HALF[proj.weapon.name] ?? 45);
 }
 
 function _det_tracer(_state: BState, _proj: BProjectile, _x: number, _y: number): void {

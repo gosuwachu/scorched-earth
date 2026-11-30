@@ -241,6 +241,7 @@ class MockProj implements BProjectile {
 }
 
 class MockState implements BState {
+  weaponAreaScale = 1;
   cfg: MockCfg;
   tanks: MockTank[];
   terrain: MockTerrain;

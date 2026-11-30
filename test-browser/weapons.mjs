@@ -83,6 +83,24 @@ try {
   const resumed = await page.evaluate(() => window.advanceSimultaneousSettleDemo(1));
   assert.ok(resumed.airborne && resumed.flight[0] > sim.flight[0], "paused shot did not resume");
   writeFileSync(`${out}/simultaneous.json`, JSON.stringify({ falling, settled: sim, resumed }, null, 2));
+  const napalmScales = [];
+  for (const terrain of ["flat", "basin"]) {
+    let previousPixels = 0;
+    for (const scale of ["NORMAL", "MEDIUM", "LARGE"]) {
+      await page.evaluate(([t, s]) => window.startWeaponDemo(8, t, s), [terrain, scale]);
+      let fluid;
+      for (let frame = 0; frame < 500; frame += 10) {
+        fluid = (await page.evaluate(() => window.advanceWeaponDemo(10))).fluid[0];
+        if (fluid?.phase === "burn") break;
+      }
+      assert.equal(fluid?.phase, "burn");
+      assert.ok(fluid.pixels > previousPixels, `${scale} napalm should cover more ${terrain} terrain`);
+      previousPixels = fluid.pixels;
+      await page.locator("#game").screenshot({ path: `${out}/napalm-${terrain}-${scale.toLowerCase()}.png` });
+      napalmScales.push({ terrain, scale, pixels: fluid.pixels, emitters: fluid.emitter });
+    }
+  }
+  writeFileSync(`${out}/napalm-scales.json`, JSON.stringify(napalmScales, null, 2));
   // Verify successive real canvas frames, not just the final flame shape.
   for (const idx of [8, 9]) {
     await page.evaluate((i) => window.startWeaponDemo(i), idx);

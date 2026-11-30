@@ -18,16 +18,17 @@ import * as damage from "../src/damage";
 import type { DeathEffect } from "../src/death_effects";
 import { compositeTerrainRgb } from "../src/render";
 import { LiveLUT } from "../src/palette";
+import { apply, load, save, type SaveGameState } from "../src/savegame";
 
-function game(seed = 42) {
+function game(seed = 42, width = 360) {
   const cfg = new Config();
   Object.assign(cfg, { SOUND: "OFF", TALKING_TANKS: "OFF", SKY: "PLAIN", INITIAL_CASH: 0, FALLING_TANKS: "OFF", MAX_WIND: 0 });
-  const gs = createGameState(cfg, 320, 240, seed);
+  const gs = createGameState(cfg, width, 240, seed);
   gs.add_player("A", 0, 0, 0); gs.add_player("B", 0, 0, 1); gs.new_game();
   gs.terrain.grid.fill(0);
   for (let x = 0; x < gs.w; x++) for (let y = 160; y < gs.h; y++) gs.terrain.write(x, y, C.COL_DIRT);
   gs.tanks.forEach((t, i) => { t.x = i ? 290 : 30; t.y = 159; t.alive = true; t.health = 100; });
-  gs.current_shooter = gs.tanks[0]; gs.phase = FIRING; gs.explosion_scale = 1;
+  gs.current_shooter = gs.tanks[0]; gs.phase = FIRING;
   return gs;
 }
 function step(gs: ReturnType<typeof game>) {
@@ -216,8 +217,8 @@ describe("dirt, fluid, cluster and tunnel families", () => {
     expect(() => stormBolt(gs as unknown as HazardState, 160)).not.toThrow();
     expect(gs.tanks.map((t) => t.health)).toEqual([100, 100]);
   });
-  for (const idx of [25, 26, 27]) it(`grows item ${idx} without scaling and leaves a buried tank in place`, () => {
-    const gs = game(); gs.explosion_scale = 3; gs.tanks[1].x = 160;
+  for (const idx of [25, 26, 27]) it(`grows the Normal item ${idx} mound and leaves a buried tank in place`, () => {
+    const gs = game(); gs.tanks[1].x = 160;
     const original = gs.terrain.grid.slice(); const p = detonate(gs, idx);
     expect(gs.terrain.grid).toEqual(original);
     expect(p.weaponEffect).toMatchObject({ radius: ITEMS[idx].blast });
@@ -274,6 +275,39 @@ describe("dirt, fluid, cluster and tunnel families", () => {
     expect(Array.from(t.grid.slice(0, 16)).filter(C.is_dirt)).toEqual([80, 81, 85, 86, 89]);
     expect(t.read(0, 0)).toBe(80); expect(t.read(0, 1)).toBe(81);
     expect(t.read(0, 15)).toBe(89);
+  });
+});
+
+describe("browser area weapon settings", () => {
+  for (const width of [320, 1024]) for (const [level, setting] of ["NORMAL", "MEDIUM", "LARGE"].entries()) {
+    it(`applies ${setting} once to blast, mound, spray, and riot sizes at width ${width}`, () => {
+      const gs = game(42, width);
+      gs.cfg.EXPLOSION_SCALE = setting;
+      const relative = (width === 320 ? [1, 1.5, 2] : [1, 2, 3])[level];
+      const blast = (width === 320 ? [0.5, 0.75, 1] : [1, 2, 3])[level];
+      for (const idx of [1, 13, 17, 31]) {
+        expect(detonate(gs, idx).weaponEffect).toMatchObject({ radius: damage.pyRound(ITEMS[idx].blast * blast) });
+      }
+      for (const idx of [15, 16, 25, 26, 27, 29]) {
+        const base = idx === 29 ? Math.trunc(gs.h / 3) : ITEMS[idx].blast;
+        expect(detonate(gs, idx).weaponEffect).toMatchObject({ radius: damage.pyRound(base * relative) });
+      }
+      gs.projectiles = [];
+      detonate(gs, 25, width / 2, 100);
+      finish(gs);
+      expect(gs.terrain.is_dirt(width / 2, 101 - 20 * relative)).toBe(true);
+      expect(gs.terrain.is_dirt(width / 2, 100 - 20 * relative)).toBe(false);
+    });
+  }
+
+  it("uses the saved scale for subsequent shots when restoring into a Normal game", () => {
+    const gs = game(), saved = game();
+    saved.cfg.EXPLOSION_SCALE = "LARGE";
+    const bytes = save({ ...saved, terrain: { grid: { w: saved.w, h: saved.h, data: saved.terrain.grid } } } as unknown as SaveGameState);
+    const restored = apply(load(bytes), gs as unknown as SaveGameState);
+    gs.terrain.grid = restored.terrain.grid.data;
+    expect(detonate(gs, 1).weaponEffect).toMatchObject({ radius: 60 });
+    expect(detonate(gs, 8).weaponEffect).toMatchObject({ kind: "fluid", scale: 3 });
   });
 });
 
