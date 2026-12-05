@@ -88,7 +88,8 @@ try {
     let meta, captured = false;
     for (let frame = 0; frame < 4000; frame++) {
       meta = await page.evaluate(() => window.advanceWeaponDemo(1));
-      if (!captured && meta.bursts >= 5) {
+      if (!captured && meta.completedFunkyTrails > 0) {
+        assert.ok(meta.completedFunkyTrails >= 2 && meta.completedFunkyTrails <= 10);
         await page.locator("#game").screenshot({ path: `${out}/funky-${scale.toLowerCase()}-${terrain}.png` });
         captured = true;
       }
@@ -97,6 +98,10 @@ try {
     assert.ok(captured, `${scale} Funky did not emit its secondary bursts`);
     assert.notEqual(meta.phase, "firing");
     assert.equal(meta.effects, 0);
+    for (let frame = 0; frame < 300 && meta.phase === "settle"; frame++) {
+      meta = await page.evaluate(() => window.advanceWeaponDemo(1));
+    }
+    assert.ok(["aim", "round_end", "game_over"].includes(meta.phase), `${scale} Funky did not finish its turn`);
   }
   const napalmScales = [];
   for (const terrain of ["flat", "basin"]) {

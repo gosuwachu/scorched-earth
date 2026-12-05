@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Config } from "../src/config";
 import { createGameState, FIRING, SETTLE, SIM_LIVE, SYNC_VOLLEY } from "../src/game";
 import { Projectile } from "../src/objects";
@@ -87,16 +87,18 @@ describe("Funky Bomb lifecycle", () => {
     expect(effect.bursts.slice(1).every((b) => b.radius >= 15 && b.radius <= 24)).toBe(true);
     expect(gs.projectiles.some((p) => p.weaponEffect?.kind === "blast" && p.weaponEffect.radius === 40)).toBe(true);
   });
-  for (const [width, setting, min, max] of [
-    [320, "MEDIUM", 9, 15], [320, "LARGE", 11, 17],
-    [1024, "MEDIUM", 21, 34], [1024, "LARGE", 26, 42],
-  ] as const) it(`balances secondary blasts at ${width} / ${setting} with repeatable variation`, () => {
+  for (const [width, setting, opening, final, min, max] of [
+    [320, "MEDIUM", 24, 24, 9, 15], [320, "LARGE", 28, 28, 11, 17],
+    [1024, "MEDIUM", 28, 57, 21, 34], [1024, "LARGE", 35, 69, 26, 42],
+  ] as const) it(`scales fired blasts at ${width} / ${setting} with repeatable variation`, () => {
     const run = (seed: number) => {
       const gs = game(seed, setting, width);
       const p = shot(gs, 5, width / 2);
       const e = p.weaponEffect as FunkyEffect;
       for (let i = 0; i < 1200 && p.active; i++) stepWeaponEffect(state(gs), projectile(p));
       expect(p.active).toBe(false);
+      expect(e.bursts[0].radius).toBe(opening);
+      expect(gs.projectiles.at(-1)?.weaponEffect).toMatchObject({ kind: "blast", radius: final });
       expect(e.bursts).toHaveLength(e.targets.length + 1);
       expect(e.bursts.slice(1).every((b) => b.radius >= min && b.radius <= max)).toBe(true);
       expect(new Set(e.trails.map((t) => Math.min(...t.map(([, y]) => y)))).size).toBeGreaterThan(1);
@@ -105,9 +107,39 @@ describe("Funky Bomb lifecycle", () => {
     expect(run(13)).toEqual(run(13));
     expect(run(14)).not.toEqual(run(13));
   });
+  it("rolls 2–5 trails on three payload draws and 6–10 on the fourth", () => {
+    const gs = game(1, "MEDIUM", 1024);
+    for (const [tier, low, high] of [[0, 2, 5], [1, 2, 5], [2, 2, 5], [3, 6, 10]]) {
+      for (let expected = low; expected <= high; expected++) {
+        const pick = vi.spyOn(gs.rng, "pick").mockReturnValueOnce(tier).mockReturnValueOnce(expected - low);
+        const effect = shot(gs, 5).weaponEffect as FunkyEffect;
+        expect(pick.mock.calls.slice(0, 2)).toEqual([[4], [high - low + 1]]);
+        expect(effect.targets).toHaveLength(expected);
+        pick.mockRestore();
+        gs.projectiles.length = 0;
+      }
+    }
+  });
+  for (const [setting, health] of [["MEDIUM", 100], ["LARGE", 64]] as const) {
+    it(`leaves an unshielded tank at ${health} HP after a 65-pixel near miss on ${setting}`, () => {
+      const gs = game(1, setting, 1024);
+      const target = gs.tanks[1];
+      target.x = 512 + 65;
+      target.y = 120;
+      const pick = vi.spyOn(gs.rng, "pick").mockReturnValue(0);
+      const effect = shot(gs, 5, 512).weaponEffect as FunkyEffect;
+      pick.mockRestore(); // Both trail destinations are left of impact.
+      for (let i = 0; i < 1200 && gs.phase === FIRING; i++) gs.update(1 / 60);
+      expect(gs.phase).not.toBe(FIRING);
+      expect(effect.bursts.slice(1)).toHaveLength(2);
+      expect(effect.bursts.slice(1).every((b) => b.x + b.radius < target.x)).toBe(true);
+      expect(target.alive).toBe(true);
+      expect(target.health).toBe(health);
+    });
+  }
   it("samples scaled edge scatter across the available interval without clamping piles", () => {
     const gs = game(1, "LARGE", 1024);
-    const draws = [0, 0, 0.25, 0.5, 0.75, 0.999];
+    const draws = [0, 0.99, 0, 0.25, 0.5, 0.75, 0.999];
     gs.rng = { pick: (n: number) => Math.floor(n * draws.shift()!) } as unknown as Rng;
     const e = shot(gs, 5, 1).weaponEffect as FunkyEffect;
     expect(e.targets).toEqual([1, 91, 181, 271, 360]);

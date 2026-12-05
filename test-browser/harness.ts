@@ -957,7 +957,8 @@ function advanceWeaponDemo(frames: number): StateMeta {
       phase: p.weaponEffect.phase, disks: p.weaponEffect.flames.length, emitter: p.weaponEffect.emitter,
       cycle: p.weaponEffect.cycle, pixels: p.weaponEffect.points.length,
     }] : []),
-    bursts: d.gs.projectiles.flatMap((p) => p.weaponEffect?.kind === "funky" ? p.weaponEffect.bursts : []).length,
+    completedFunkyTrails: d.gs.projectiles.flatMap((p) =>
+      p.weaponEffect?.kind === "funky" && p.weaponEffect.phase === "hold" ? p.weaponEffect.trails : []).length,
     tunnels: d.gs.projectiles.flatMap((p) => p.weaponEffect?.kind === "sandhog" ? p.weaponEffect.tunnels : []).length };
 }
 function weaponDemoTerrainStats(): { unsupported: number; dirt: number } {

@@ -25,7 +25,7 @@ export interface FunkyEffect {
   age: number;
   x: number; y: number;
   targets: number[];
-  variedArcs: boolean;
+  scaledShot: boolean;
   index: number;
   phase: "grow" | "arc" | "hold";
   hold: number;
@@ -94,21 +94,26 @@ export function stepWeaponEffect(state: BState, proj: BProjectile): void {
 }
 
 export function startFunky(state: BState, proj: BProjectile, x: number, y: number, spread: "impact" | "field" = "impact"): void {
-  const count = 5 + state.rng.pick(6); // 2dce:01c5
   const scale = spread === "impact" ? state.weaponAreaScale : 1;
-  const variedArcs = scale > 1;
-  // Browser balance: wider scatter and independent arc heights in scaled modes.
-  const extent = pyRound(Math.abs(proj.weapon.blast) * scale * (variedArcs ? 1.5 : 1));
+  const scaledShot = scale > 1;
+  let count: number;
+  if (scaledShot) {
+    // Three in four fired volleys get the smaller payload on Medium and Large.
+    count = state.rng.pick(4) < 3 ? 2 + state.rng.pick(4) : 6 + state.rng.pick(5);
+  } else {
+    count = 5 + state.rng.pick(6); // 2dce:01c5
+  }
+  const extent = pyRound(Math.abs(proj.weapon.blast) * scale * (scaledShot ? 1.5 : 1));
   const left = Math.max(1, x - extent);
   const right = Math.min(state.terrain.w - 2, x + extent - 1);
   // 2dce:01e9: death case 271b:01f2 passes -1 for the entire clip width.
   const targets = Array.from({ length: count }, () => spread === "field"
     ? 1 + state.rng.pick(state.terrain.w - 3)
-    : variedArcs ? left + state.rng.pick(right - left + 1)
+    : scaledShot ? left + state.rng.pick(right - left + 1)
     : Math.max(1, Math.min(state.terrain.w - 2, x + state.rng.pick(2 * extent) - extent)));
   proj.weaponEffect = {
-    kind: "funky", age: 0, x, y, targets, variedArcs, index: -1, phase: "grow", hold: 0, arc: null,
-    trails: [], bursts: [{ x, y, radius: pyRound(20 * scale), grown: 0, color: 0 }],
+    kind: "funky", age: 0, x, y, targets, scaledShot, index: -1, phase: "grow", hold: 0, arc: null,
+    trails: [], bursts: [{ x, y, radius: pyRound(20 * Math.sqrt(scale)), grown: 0, color: 0 }],
   };
   proj.px = proj.sx = x;
   proj.py = proj.sy = y;
@@ -147,6 +152,11 @@ export function nextArcPoint(a: Arc): Point | null {
   return null;
 }
 
+// Grow from the field's Normal blast radius (half size at width 320).
+function funkyBlastScale(state: BState): number {
+  return state.explosion_scale / Math.sqrt(state.weaponAreaScale);
+}
+
 function stepFunky(state: BState, proj: BProjectile, e: FunkyEffect): void {
   e.age++;
   if (e.phase === "grow") {
@@ -159,7 +169,7 @@ function stepFunky(state: BState, proj: BProjectile, e: FunkyEffect): void {
     state.terrain.carve_circle(burst.x, burst.y, burst.radius);
     e.index++;
     if (e.index === e.targets.length) { e.phase = "hold"; return; }
-    const top = e.variedArcs ? 1 + state.rng.pick(Math.max(1, Math.floor(e.y) - 20)) : 1;
+    const top = e.scaledShot ? 1 + state.rng.pick(Math.max(1, Math.floor(e.y) - 20)) : 1;
     e.arc = funkyArc(e.x, e.y, e.targets[e.index], state.terrain.h - 2, top);
     e.trails.push([]);
     e.phase = "arc";
@@ -176,8 +186,7 @@ function stepFunky(state: BState, proj: BProjectile, e: FunkyEffect): void {
         e.bursts.push({
           x: Math.max(1, Math.min(state.terrain.w - 2, x)),
           y: Math.max(1 + 1, Math.min(state.terrain.h - 2, y)),
-          // Keep Normal's DOS radius; soften secondary growth in Medium/Large.
-          radius: Math.max(1, pyRound((15 + state.rng.pick(10)) * state.explosion_scale / Math.sqrt(state.weaponAreaScale))),
+          radius: Math.max(1, pyRound((15 + state.rng.pick(10)) * funkyBlastScale(state))),
           grown: 0, color: e.index % 5,
         });
         e.phase = "grow";
@@ -186,8 +195,8 @@ function stepFunky(state: BState, proj: BProjectile, e: FunkyEffect): void {
       trail.push([x, y]);
     }
   } else if (e.phase === "hold" && ++e.hold >= 39) {
-    // 2dce:05c5: final ordinary blast, radius from Baby Nuke's effective entry.
-    const radius = pyRound(40 * state.explosion_scale);
+    // 2dce:05c5: Baby Nuke base radius. Only scaled fired shots soften it.
+    const radius = pyRound(40 * (e.scaledShot ? funkyBlastScale(state) : state.explosion_scale));
     startBlast(state, proj, e.x, e.y, radius);
     proj.active = false;
   }

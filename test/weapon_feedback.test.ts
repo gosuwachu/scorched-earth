@@ -148,19 +148,28 @@ describe("Funky targeting variants", () => {
   it("scales the fired burst and scatter while death targets span the field", () => {
     const targets = (setting: string, death: boolean) => {
       const gs = game(240, 1024); gs.cfg.EXPLOSION_SCALE = setting;
-      const draws = [0, 0, 1, 0.5, 0.25, 0.75];
-      gs.rng = { pick: (n: number) => Math.min(n - 1, Math.floor(n * draws.shift()!)) } as unknown as Rng;
+      const countDraws = !death && setting !== "NORMAL" ? [0, 0.99] : [0];
+      const draws = [...countDraws, 0, 1, 0.5, 0.25, 0.75];
+      const pick = vi.spyOn(gs.rng, "pick").mockImplementation((n) => Math.min(n - 1, Math.floor(n * draws.shift()!)));
       if (death) gs.combat_throe("funky", 512, 100);
       else {
         const p = new Projectile(gs.tanks[0], ITEMS[5], 512, 100, 0, 0);
         startFunky(state(gs), projectile(p), 512, 100); gs.projectiles.push(p);
       }
-      return gs.projectiles[0].weaponEffect as FunkyEffect;
+      expect(draws).toHaveLength(0);
+      pick.mockRestore();
+      const p = gs.projectiles[0];
+      const effect = p.weaponEffect as FunkyEffect;
+      if (death) {
+        for (let i = 0; i < 1200 && p.active; i++) stepWeaponEffect(state(gs), projectile(p));
+        expect(gs.projectiles.at(-1)?.weaponEffect).toMatchObject({ kind: "blast", radius: 40 * gs.explosion_scale });
+      }
+      return effect;
     };
     for (const [i, setting] of ["NORMAL", "MEDIUM", "LARGE"].entries()) {
       const extent = 80 * (i + 1) * (i ? 1.5 : 1), effect = targets(setting, false);
       expect(effect.targets).toEqual([512 - extent, 511 + extent, 512, 512 - extent / 2, 512 + extent / 2]);
-      expect(effect.bursts[0].radius).toBe(20 * (i + 1));
+      expect(effect.bursts[0].radius).toBe([20, 28, 35][i]);
       const death = targets(setting, true);
       expect(death.targets).toEqual([1, 1021, 511, 256, 766]);
       expect(death.bursts[0].radius).toBe(20);

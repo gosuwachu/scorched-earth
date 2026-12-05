@@ -41,18 +41,29 @@ intercepts the original projectile and ends the chain. The interception costs
 up to 10 shield HP in DOS and 25 in the browser.
 
 The DOS fired range is exactly `x + random(160) - 80`, clipped to the field.
-The browser uses this range and the radius-20 opening burst on Normal, and
-expands both on Medium and Large. As an intentional browser balance adjustment,
-scaled fired shots scatter 50% farther again, sample uniformly inside the available
-field instead of piling clipped targets onto its edges, and choose an independent
-arc-height parameter for each trail (1 through impact Y minus 20, minimum 1).
-All Funky secondary radii, including death effects, grow with the square root of
-the relative area scale instead of the full scale. On fields wider than 320,
-Medium radii are 21–34 instead of 30–48; Large radii are 26–42 instead of 45–72.
-Normal behavior, opening bursts and final blasts retain their existing sizes.
-These adjustments use the seeded game RNG and are not DOS parity claims. The Funky tank-death case (`271b:01f2`)
-passes -1 to `2dce:01b4`. Its branch at `01e9` picks destinations across the
-entire clip width, with the right endpoint exclusive.
+The browser uses this range and the original 5–10 trails on Normal. For fired
+shots on Medium and Large, the seeded game RNG selects 2–5 trails with 75%
+probability or 6–10 with 25% probability, uniformly within each range. The
+average is 4.625 trails per shot. Scatter extends 1.5 × 80 × the relative area
+scale to either side of impact. Each destination is sampled uniformly inside
+the available field. Each trail independently draws its arc-height parameter
+from 1 through impact Y minus 20, with a minimum of 1.
+
+For these fired shots, opening, secondary and final blast radii grow with the
+square root of the relative area scale. The radii below are in game pixels.
+
+| Field width | Scale | Opening | Secondary | Final |
+| --- | --- | ---: | ---: | ---: |
+| 320 | Medium | 24 | 9–15 | 24 |
+| 320 | Large | 28 | 11–17 | 28 |
+| Wider than 320 | Medium | 28 | 21–34 | 57 |
+| Wider than 320 | Large | 35 | 26–42 | 69 |
+
+These are intentional browser balance adjustments. The separate Funky tank-death
+case (`271b:01f2`) passes -1 to `2dce:01b4`. Its branch at `01e9` picks 5–10
+destinations across the entire clip width, with the right endpoint exclusive.
+In the browser, the death effect opens at radius 20, uses the same secondary
+radii as a fired shot, and ends at radius 40 times the ordinary explosion scale.
 
 Sandhogs follow available neighboring dirt instead of homing on a tank. The
 direction and widening tables are at `DS:0ad6` and `DS:0af6`. `251b:03f1` consumes
